@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<title>ЭКГ ауытқуларын іздеу</title>
+<style>
+  /* цвета тут, тема сама по системе */
+  :root{--bg:#eef1f8;--sf:#fff;--ink:#0d1330;--mu:#5b6488;--ln:#d9def0;--blue:#1d3bd6;--hero:#1d3bd6;
+    --bad:#ef4636;--ok:#12a36b;--warn:#e89a10;--pur:#7a4dff;--badbg:#fde9e6;--okbg:#e2f6ee;--wbg:#fdf2dc;
+    --g1:#e8ecf8;--g2:#cfd6ee;--tr:#0d1330}
+  @media(prefers-color-scheme:dark){:root{--bg:#0a0e22;--sf:#121936;--ink:#eaeeff;--mu:#98a2cf;--ln:#232c55;
+    --blue:#6b83ff;--hero:#13218f;--bad:#ff6b5c;--ok:#3fd49a;--warn:#ffb83d;--pur:#a78bff;--badbg:#3b1b22;
+    --okbg:#10352b;--wbg:#3a2f12;--g1:#18204a;--g2:#27326a;--tr:#d9e1ff}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+
+  /* шапка: живой монитор, главная фишка */
+  .hero{background:radial-gradient(900px 420px at 88% -15%,rgba(130,170,255,.6),transparent 60%),radial-gradient(700px 320px at -5% 105%,rgba(255,90,130,.3),transparent 60%),var(--hero);color:#fff;padding-top:44px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+  h1{font-size:clamp(2.3rem,7vw,4.4rem);line-height:.98;margin:0 0 14px;font-weight:800;letter-spacing:-.035em}
+  .hero p{margin:0;max-width:44ch;opacity:.8}
+  .bpm{text-align:right;line-height:1}
+  .bpm b{font-size:clamp(3.4rem,10vw,6rem);font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+  .bpm span{display:block;opacity:.7;font-size:.9rem;margin-top:4px}
+  .bpm em{font-style:normal;display:inline-block;margin-top:8px;padding:3px 12px;border-radius:99px;background:rgba(255,255,255,.18);font-size:.9rem}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 18px}
+  .chips button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);padding:7px 14px;border-radius:99px;font:inherit;font-size:.92rem;cursor:pointer}
+  .chips button[aria-pressed=true]{background:#fff;color:#1d3bd6;border-color:#fff;font-weight:700}
+  #hero{width:100%;height:170px;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%);mask-image:linear-gradient(90deg,transparent,#000 22%)}
+
+  main{padding:30px 0 50px}
+  .card{background:var(--sf);border:1px solid var(--ln);border-radius:22px;padding:26px;margin-bottom:20px;box-shadow:0 1px 2px rgba(13,19,48,.05),0 16px 36px -16px rgba(13,19,48,.18)}
+  h2{font-size:1.15rem;margin:0 0 12px}
+  .drop{display:block;border:2px dashed var(--ln);border-radius:14px;padding:30px 16px;text-align:center;cursor:pointer;transition:.15s}
+  .drop:hover,.drop.over,.drop:focus-within{border-color:var(--blue);background:var(--g1)}
+  .drop input{position:absolute;opacity:0;width:1px;height:1px}
+  .drop strong{display:block;font-size:1.15rem}
+  .drop span,.hint{color:var(--mu);font-size:.9rem}
+  .hint{margin:12px 0 0}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+  .row button{font:inherit;padding:8px 15px;border-radius:99px;border:1px solid var(--ln);background:transparent;color:var(--ink);cursor:pointer}
+  .row button:hover{border-color:var(--blue);color:var(--blue)}
+  .fs{margin-left:auto;color:var(--mu);font-size:.92rem;display:flex;gap:8px;align-items:center}
+  .fs input{font:inherit;width:84px;padding:7px 10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink)}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+  .hidden{display:none}
+  .verdict{border-radius:14px;padding:18px 20px;display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .verdict.ok{background:var(--okbg)}.verdict.bad{background:var(--badbg)}.verdict.mid{background:var(--wbg)}
+  .verdict h3{margin:0;font-size:1.5rem;line-height:1.2}
+  .ok h3{color:var(--ok)}.bad h3{color:var(--bad)}.mid h3{color:var(--warn)}
+  .verdict ul{margin:8px 0 0;padding-left:18px;font-size:.95rem}
+  .vl{flex:1 1 300px}
+  @property --p{syntax:'<number>';inherits:false;initial-value:0}
+  .ring{--p:0;--c:var(--ok);flex:0 0 150px;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;
+    background:conic-gradient(var(--c) calc(var(--p)*1%),var(--g2) 0);transition:--p .9s cubic-bezier(.2,.9,.3,1)}
+  .ring>div{width:120px;height:120px;border-radius:50%;background:var(--sf);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .ring b{font-size:2.5rem;line-height:1;font-weight:800}
+  .ring small{color:var(--mu);font-size:.72rem;line-height:1.2;max-width:90px;margin-top:4px}
+  .advice{margin:10px 0 0;font-size:.95rem;opacity:.85}
+  .copy{margin-top:12px;font:inherit;font-size:.9rem;padding:7px 14px;border-radius:99px;border:1px solid currentColor;background:transparent;color:var(--ink);cursor:pointer}
+  .stat{transition:transform .15s}.stat:hover{transform:translateY(-2px)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:16px}
+  .stat{background:var(--bg);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-size:1.6rem;line-height:1.2}
+  .stat span{color:var(--mu);font-size:.82rem}
+  canvas.plot{width:100%;display:block;border-radius:12px;background:var(--sf);border:1px solid var(--ln)}
+  #cv{height:280px}
+  input[type=range]{width:100%;margin-top:12px;accent-color:var(--blue)}
+  .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:var(--mu);margin-top:10px}
+  .leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:center}
+  #poi{height:300px}
+  .norms{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .norms p{margin:4px 0 0;color:var(--mu);font-size:.93rem}
+  footer{padding:10px 0 40px;color:var(--mu);font-size:.88rem}
+  @media(max-width:640px){.two{grid-template-columns:1fr}.fs{margin-left:0}.bpm{text-align:left}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div><h1>ЭКГ ауытқуларын<br>іздеу</h1><p>Жазбаны жүктеңіз, сайт әр соққыны тауып, қауіпті есептеп, ырғақ қай жерде бұзылғанын көрсетеді.</p></div>
+      <div class="bpm"><b id="heroBpm">70</b><span>соққы/мин, симулятор</span><em id="heroLbl">Қалыпты</em></div>
+    </div>
+    <div class="chips" id="chips">
+      <button data-m="norm" aria-pressed="true">Қалыпты</button>
+      <button data-m="tachy" aria-pressed="false">Тахикардия</button>
+      <button data-m="brady" aria-pressed="false">Брадикардия</button>
+      <button data-m="pvc" aria-pressed="false">Экстрасистола</button>
+      <button data-m="arr" aria-pressed="false">Фибрилляция</button>
+    </div>
+  </div>
+  <canvas id="hero" aria-hidden="true"></canvas>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv,.txt,.dat">
+      <strong>ЭКГ файлын осы жерге сүйреңіз немесе басыңыз</strong>
+      <span>csv немесе txt, бағанды және жиілікті сайт өзі табады</span>
+    </label>
+    <div class="row">
+      <span class="hint" style="margin:0">Демо:</span>
+      <button data-d="norm">қалыпты</button><button data-d="tachy">тахикардия</button>
+      <button data-d="pvc">экстрасистола</button><button data-d="arr">фибрилляция</button>
+      <label class="fs">Жиілік, Гц <input type="number" id="fs" value="250" min="50" max="2000"></label>
+    </div>
+    <p class="hint">Ең дұрысы шикі жазба, мысалы MIT-BIH-тегі 100.csv. mitbih_train/test.csv файлдары да ашылады, бірақ онда жеке соққылар, сондықтан тек белгілер саналады.</p>
+  </section>
+
+  <div id="result" class="hidden">
+    <section class="card">
+      <div id="verdict" class="verdict">
+        <div class="vl"><h3 id="vTitle"></h3><ul id="reasons"></ul><p class="advice" id="advice"></p><button class="copy" id="copy">Қорытындыны көшіру</button></div>
+        <div class="ring" id="ring"><div><b id="risk">0</b><small>ауытқу қаупі</small></div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="sBpm">-</b><span>пульс, соққы/мин</span></div>
+        <div class="stat"><b id="sRr">-</b><span>орташа RR, мс</span></div>
+        <div class="stat"><b id="sSdnn">-</b><span>SDNN, мс</span></div>
+        <div class="stat"><b id="sRmssd">-</b><span>RMSSD, мс</span></div>
+        <div class="stat"><b id="sPnn">-</b><span>pNN50, %</span></div>
+        <div class="stat"><b id="sReg">-</b><span>ырғақ тұрақтылығы, %</span></div>
+        <div class="stat"><b id="sOdd">-</b><span>ерекше соққылар</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Жазба</h2>
+      <canvas id="cv" class="plot"></canvas>
+      <input type="range" id="pos" min="0" max="0" value="0" aria-label="Жазбаны айналдыру">
+      <div class="leg"><span><i style="background:var(--blue)"></i>қалыпты соққы</span><span><i style="background:var(--bad)"></i>тым ерте</span><span><i style="background:var(--warn)"></i>тым кеш</span><span><i style="background:var(--pur)"></i>2 секундтан ұзақ үзіліс</span></div>
+    </section>
+
+    <section class="card two">
+      <div><h2>Ырғақ картасы (Пуанкаре)</h2><canvas id="poi" class="plot"></canvas></div>
+      <p class="hint" style="font-size:1rem">Әр нүкте көрші екі соққы аралығының жұбы. Диагональдағы тығыз бұлт ырғақтың тұрақты екенін білдіреді. Нүктелер бүкіл өріске шашыраса, ырғақ ретсіз, фибрилляциядағыдай. Шетте жеке қалған нүктелер әдетте экстрасистола.</p>
+    </section>
+  </div>
+
+  <section>
+    <h2>Норма деп нені санаймыз</h2>
+    <div class="norms">
+      <div class="card"><b>Пульс</b><p>Тыныштықта минутына 50-ден 100-ге дейін соққы.</p></div>
+      <div class="card"><b>RR шашырауы</b><p>Аралықтар орташадан 12%-дан артық өзгерсе, ырғақ тұрақсыз.</p></div>
+      <div class="card"><b>Ерте және кеш соққылар</b><p>Аралық көршілерінен 20%-дан артық өзгешеленсе, соққы ерекше саналады.</p></div>
+    </div>
+  </section>
+</main>
+<footer class="wrap">Оқу жобасы, медициналық диагностика емес. Шағым болса, дәрігерге барыңыз.</footer>
+
+<script>
+// адрес своего бэкенда (flask/fastapi), пусто = считаем в браузере
+const API_URL = "";
+const VIEW = 8; // секунд на экране
+let sig = [], pk = [], cls = [], fs = 250, rrs = [], note = "";
+
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const clamp = v => Math.max(0, Math.min(1, v));
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+// подгоняем canvas под реальные пиксели
+function fit(c) {
+  const d = devicePixelRatio || 1, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return { W: c.width, H: c.height, d };
+}
+// сетка как на бумаге
+function paper(ctx, W, H, d, c1, c2) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineWidth = d;
+  for (let k = 0, v = 0; v <= Math.max(W, H); k++, v += 20 * d) {
+    ctx.strokeStyle = k % 5 ? c1 : c2;
+    ctx.beginPath(); ctx.moveTo(v, 0); ctx.lineTo(v, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, v); ctx.lineTo(W, v); ctx.stroke();
+  }
+}
+
+//загрузка
+$("file").onchange = e => e.target.files[0] && load(e.target.files[0]);
+const drop = $("drop");
+["dragenter", "dragover"].forEach(v => drop.addEventListener(v, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(v => drop.addEventListener(v, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => e.dataTransfer.files[0] && load(e.dataTransfer.files[0]));
+document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
+  note = ""; $("fs").value = 250; run(makeEcg(250, 20, b.dataset.d), 250);
+});
+
+async function load(f) {
+  const p = parse(await f.text());
+  if (p.data.length < 100) return alert("Файлда сандар тым аз, форматты тексеріңіз");
+  if (p.fs) $("fs").value = p.fs; // частоту подставили сами
+  note = p.note || "";
+  if (p.labels) return runBeats(p);
+  let server;
+  if (API_URL) {
+    try {
+      const fd = new FormData(); fd.append("file", f);
+      const r = await fetch(API_URL, { method: "POST", body: fd });
+      if (r.ok) server = await r.json();
+    } catch (e) { console.warn("сервер молчит, считаем сами", e); }
+  }
+  run(p.data, +$("fs").value || 250, server);
+}
+
+// понимаем формат файла сами
+function parse(t) {
+  const lines = t.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return { data: [] };
+  const sep = /[,;\t]/.test(lines[0]) ? /[,;\t]/ : /\s+/;
+  const split = l => l.trim().replace(/['"]/g, "").split(sep);
+  const first = split(lines[0]);
+  const hasHead = first.some(x => x !== "" && isNaN(+x));
+  const head = hasHead ? first.map(x => x.trim().toLowerCase()) : null;
+  const rows = lines.slice(hasHead ? 1 : 0).map(split);
+  const nc = rows[0].length;
+
+  // одна строка = один удар (kaggle mitbih), последняя колонка метка
+  if (nc >= 100 && rows.length >= 5) {
+    const L = nc - 1, data = [], idx = [];
+    rows.slice(0, 60).forEach((r, k) => {
+      const b = r.slice(0, L).map(Number);
+      let best = 0; b.forEach((v, i) => { if (v > b[best]) best = i; });
+      idx.push(k * L + best); data.push(...b);
+    });
+    return { data, fs: 125, idx, labels: rows.map(r => Math.round(+r[L])),
+      note: "Дайын соққылары бар файл: ырғақ есептелмейді, тек белгілер" };
+  }
+  // обычная запись: ищем колонку с ЭКГ
+  let col = nc - 1;
+  if (head) {
+    let i = head.findIndex(h => ["mlii", "ecg", "ekg", "signal", "lead", "value", "v5", "v1"].some(p => h.includes(p)));
+    if (i < 0) i = head.findIndex(h => h && !/(time|sample|index|interval|^id$)/.test(h));
+    if (i >= 0) col = i;
+  } else if (nc > 1) {
+    const a = rows.slice(0, 30).map(r => +r[0]); // первая колонка это номер отсчёта?
+    col = a.every((v, i) => !i || v - a[i - 1] === a[1] - a[0]) ? 1 : nc - 1;
+  }
+  const data = rows.map(r => parseFloat(r[col])).filter(v => !isNaN(v));
+  const mit = head && head.some(h => h.includes("mlii")); // mit-bih = 360 Гц
+  return { data, fs: mit ? 360 : 0, note: "Таңдалған баған: " + (head ? head[col] : col + 1) };
+}
+
+//логикa
+// R-зубцы: порог + пауза между ударами
+function findPeaks(x, fs, k = .5) {
+  const n = x.length, m = avg(x);
+  let s = x.map(v => v - m), mx = -Infinity, mn = Infinity;
+  for (const v of s) { if (v > mx) mx = v; if (v < mn) mn = v; }
+  if (-mn > mx) s = s.map(v => -v); // перевёрнутый сигнал
+  const thr = [...s].sort((a, b) => a - b)[Math.floor(n * .995)] * k, gap = Math.floor(.25 * fs), res = [];
+  for (let i = 1; i < n - 1; i++) {
+    if (s[i] > thr && s[i] >= s[i - 1] && s[i] > s[i + 1]) {
+      const l = res[res.length - 1];
+      if (l !== undefined && i - l < gap) { if (s[i] > s[l]) res[res.length - 1] = i; } else res.push(i);
+    }
+  }
+  return res;
+}
+
+// каждый удар сравниваем с соседями: 1 рано, 2 поздно, 3 пауза
+function classify(p, fs) {
+  const r = []; for (let i = 1; i < p.length; i++) r.push((p[i] - p[i - 1]) / fs * 1000);
+  const c = [0];
+  r.forEach((v, i) => {
+    const w = r.filter((_, k) => k !== i && Math.abs(k - i) <= 5).sort((a, b) => a - b);
+    const m = w.length ? w[w.length >> 1] : v;
+    c.push(v > 2000 ? 3 : v < m * .8 ? 1 : v > m * 1.2 ? 2 : 0);
+  });
+  return { r, c };
+}
+
+function metrics(r, c) {
+  if (r.length < 3) return null;
+  const mean = avg(r), sdnn = Math.sqrt(avg(r.map(v => (v - mean) ** 2)));
+  const df = r.slice(1).map((v, i) => v - r[i]);
+  const rmssd = Math.sqrt(avg(df.map(v => v * v))), pnn = df.filter(v => Math.abs(v) > 50).length / df.length * 100;
+  const cnt = k => c.filter(x => x === k).length;
+  const early = cnt(1), late = cnt(2), pause = cnt(3), flag = (early + late + pause) / r.length;
+  const bpm = 60000 / mean, cv = sdnn / mean;
+  const med = [...r].sort((a, b) => a - b)[r.length >> 1];
+  const reg = r.filter(v => Math.abs(v - med) < med * .1).length / r.length; // сколько интервалов типичные
+  const rb = bpm < 50 ? clamp((50 - bpm) / 20) : bpm > 100 ? clamp((bpm - 100) / 50) : 0;
+  let risk = Math.round(100 * (.4 * clamp((cv - .05) / .15) + .3 * clamp(flag / .2) + .2 * rb + .1 * (pause ? 1 : 0)));
+  if (rb) risk = Math.max(risk, 30 + Math.round(rb * 30)); // пульс вне нормы это уже не зелёная зона
+  return { mean, sdnn, rmssd, pnn, early, late, pause, flag, bpm, cv, risk, reg, odd: early + late + pause };
+}
+
+function diagnose(m) {
+  if (m.cv > .15 && m.reg < .4) return "Ретсіз ырғақ, фибрилляцияға ұқсайды"; // почти нет типичных интервалов
+  if (m.early >= 2 && m.reg >= .45) return "Экстрасистолаға ұқсайды"; // ровный фон и редкие ранние удары
+  if (m.bpm > 100) return "Тахикардия";
+  if (m.bpm < 50) return "Брадикардия";
+  if (m.flag > .15 || m.cv > .12) return "Тұрақсыз ырғақ";
+  return "Ырғақ қалыпты";
+}
+
+function run(data, f, server) {
+  sig = data; fs = f;
+  pk = findPeaks(sig, fs);
+  if (pk.length < 4) pk = findPeaks(sig, fs, .3); // второй шанс с порогом пониже
+  const { r, c } = classify(pk, fs);
+  rrs = r; cls = c;
+  const m = metrics(r, c);
+  const list = $("reasons"); list.innerHTML = "";
+  const add = t => { const li = document.createElement("li"); li.textContent = t; list.appendChild(li); };
+
+  if (!m) {
+    setVerdict("bad", "Соққыларды табу мүмкін болмады", 100, []);
+    add("Жиілікті тексеріңіз (MIT-BIH үшін 360) және файлда соққылар жиыны емес, бір ЭКГ жазбасы екенін қараңыз");
+    if (note) add(note);
+    ["sBpm", "sRr", "sSdnn", "sRmssd", "sPnn", "sReg", "sOdd"].forEach(id => $(id).textContent = "-");
+  } else {
+    $("sBpm").textContent = m.bpm.toFixed(0); $("sRr").textContent = m.mean.toFixed(0);
+    $("sSdnn").textContent = m.sdnn.toFixed(0); $("sRmssd").textContent = m.rmssd.toFixed(0);
+    $("sPnn").textContent = m.pnn.toFixed(0); $("sReg").textContent = (m.reg * 100).toFixed(0); $("sOdd").textContent = m.odd;
+    // причины, пороги крути как надо
+    if (m.bpm < 50) add("Пульс 50-ден төмен");
+    if (m.bpm > 100) add("Пульс 100-ден жоғары");
+    if (m.cv > .12) add("Соққылар арасындағы аралықтар қатты өзгереді");
+    if (m.early) add(`Ерте соққылар: ${m.early}`);
+    if (m.late) add(`Кешіккен соққылар: ${m.late}`);
+    if (m.pause) add(`2 секундтан ұзақ үзілістер: ${m.pause}`);
+    let title = diagnose(m), risk = m.risk;
+    if (server) { // ответ модели важнее
+      if (server.label) add("Модель: " + server.label);
+      if (server.probability != null) add("Модельдің сенімділігі: " + (server.probability * 100).toFixed(0) + "%");
+      risk = server.anomaly ? Math.max(risk, 60) : Math.min(risk, 20);
+      title = server.anomaly ? (title === "Ырғақ қалыпты" ? "Модель ауытқу тапты" : title) : "Ырғақ қалыпты";
+    }
+    if (!list.children.length) add("Пульс пен ырғақ қалыпты шекте");
+    if (note) add(note);
+    setVerdict(risk < 25 ? "ok" : risk < 55 ? "mid" : "bad", title, risk);
+  }
+  openResult(); drawMain(0); drawPoi();
+}
+
+function setVerdict(kind, title, risk) {
+  $("verdict").className = "verdict " + kind;
+  $("vTitle").textContent = title;
+  $("risk").textContent = risk;
+  const R = $("ring"); // кольцо риска
+  R.style.setProperty("--p", risk); R.style.setProperty("--c", css(kind === "ok" ? "--ok" : kind === "mid" ? "--warn" : "--bad"));
+  $("advice").textContent = kind === "ok" ? "Айқын ауытқу байқалмады." : kind === "mid"
+    ? "Жазбаны тыныш күйде қайта түсіріп көріңіз, қайталанса дәрігерге көрсетіңіз." : "Кардиологқа көрінуді ұсынамыз.";
+}
+function openResult() {
+  $("result").classList.remove("hidden");
+  $("pos").max = Math.max(0, sig.length - VIEW * fs); $("pos").value = 0;
+  $("verdict").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// файл с готовыми ударами: смотрим только метки
+function runBeats(p) {
+  sig = p.data; fs = p.fs; pk = p.idx; rrs = [];
+  cls = p.labels.slice(0, pk.length).map(v => v ? 1 : 0);
+  const n = p.labels.length, bad = p.labels.filter(v => v).length, risk = Math.min(100, Math.round(bad / n * 200));
+  const list = $("reasons"); list.innerHTML = "";
+  [`Белгілер бойынша: ${n} соққының ${bad}-і ауытқулы (${(bad / n * 100).toFixed(0)}%)`, p.note].forEach(t => {
+    const li = document.createElement("li"); li.textContent = t; list.appendChild(li);
+  });
+  ["sBpm", "sRr", "sSdnn", "sRmssd", "sPnn", "sReg"].forEach(id => $(id).textContent = "-");
+  $("sOdd").textContent = bad;
+  setVerdict(risk < 25 ? "ok" : risk < 55 ? "mid" : "bad", bad ? "Файлда ауытқулы соққылар бар" : "Барлық соққылар қалыпты", risk);
+  openResult(); drawMain(0); drawPoi();
+}
+
+// копируем итог в буфер
+$("copy").onclick = async () => {
+  const t = [$("vTitle").textContent, "Қауіп: " + $("risk").textContent + "/100", ...[...$("reasons").children].map(l => "- " + l.textContent), "Пульс: " + $("sBpm").textContent].join("\n");
+  try { await navigator.clipboard.writeText(t); $("copy").textContent = "Көшірілді ✓"; } catch (e) { $("copy").textContent = "Көшіру болмады"; }
+  setTimeout(() => $("copy").textContent = "Қорытындыны көшіру", 1800);
+};
+
+//графики
+$("pos").oninput = e => drawMain(+e.target.value);
+addEventListener("resize", () => { if (sig.length) { drawMain(+$("pos").value); drawPoi(); } heroFrame(); });
+const dotColor = k => css(["--blue", "--bad", "--warn", "--pur"][k] || "--blue");
+
+function drawMain(start) {
+  const c = $("cv"), ctx = c.getContext("2d"), { W, H, d } = fit(c);
+  paper(ctx, W, H, d, css("--g1"), css("--g2"));
+  const len = Math.min(VIEW * fs, sig.length - start); if (len < 2) return;
+  const seg = sig.slice(start, start + len);
+  let lo = Math.min(...seg), hi = Math.max(...seg); const pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad;
+  const X = i => i / (VIEW * fs) * W, Y = v => H - (v - lo) / (hi - lo) * H;
+  ctx.strokeStyle = css("--tr"); ctx.lineWidth = 2 * d; ctx.lineJoin = "round"; ctx.beginPath();
+  seg.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))); ctx.stroke();
+  pk.forEach((p, k) => {
+    if (p < start || p >= start + len) return;
+    ctx.fillStyle = dotColor(cls[k]); ctx.beginPath();
+    ctx.arc(X(p - start), Y(sig[p]), (cls[k] ? 8 : 5) * d, 0, 7); ctx.fill();
+  });
+}
+
+// карта Пуанкаре: RR[i] против RR[i+1]
+function drawPoi() {
+  const c = $("poi"), ctx = c.getContext("2d"), { W, H, d } = fit(c);
+  paper(ctx, W, H, d, css("--g1"), css("--g2"));
+  if (rrs.length < 3) return;
+  const lo = Math.min(...rrs) * .9, hi = Math.max(...rrs) * 1.05, P = 28 * d;
+  const X = v => P + (v - lo) / (hi - lo) * (W - P - 10 * d), Y = v => H - P - (v - lo) / (hi - lo) * (H - P - 10 * d);
+  ctx.strokeStyle = css("--mu"); ctx.setLineDash([6 * d, 6 * d]); ctx.lineWidth = d;
+  ctx.beginPath(); ctx.moveTo(X(lo), Y(lo)); ctx.lineTo(X(hi), Y(hi)); ctx.stroke(); ctx.setLineDash([]);
+  for (let i = 0; i < rrs.length - 1; i++) {
+    const k = cls[i + 2] || 0;
+    ctx.fillStyle = dotColor(k); ctx.globalAlpha = k ? 1 : .6; ctx.beginPath();
+    ctx.arc(X(rrs[i]), Y(rrs[i + 1]), (k ? 6 : 4) * d, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = css("--mu"); ctx.font = `${12 * d}px system-ui`;
+  ctx.fillText("RR n, мс", W - 80 * d, H - 8 * d); ctx.fillText("RR n+1", 6 * d, 16 * d);
+}
+
+//шапка: симулятор
+const LBL = { norm: "Қалыпты", tachy: "Тахикардия", brady: "Брадикардия", pvc: "Экстрасистола", arr: "Фибрилляция" };
+let heroSig = [], heroOff = 0, heroRaf = 0;
+function setMode(m) {
+  heroSig = makeEcg(250, 16, m); heroOff = 0;
+  const { r } = classify(findPeaks(heroSig, 250), 250);
+  $("heroBpm").textContent = Math.round(60000 / avg(r));
+  $("heroLbl").textContent = LBL[m];
+  document.querySelectorAll("#chips button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m));
+}
+document.querySelectorAll("#chips button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+
+function heroFrame() {
+  const c = $("hero"), ctx = c.getContext("2d"), { W, H, d } = fit(c);
+  paper(ctx, W, H, d, "rgba(255,255,255,.07)", "rgba(255,255,255,.16)");
+  const n = 250 * 4;
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5 * d; ctx.lineJoin = "round"; ctx.shadowColor = "#fff"; ctx.shadowBlur = 8 * d;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const v = heroSig[(Math.floor(heroOff) + i) % heroSig.length];
+    const x = i / n * W, y = H * .78 - v * H * .6;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.stroke();
+  const ly = H * .78 - heroSig[(Math.floor(heroOff) + n - 1) % heroSig.length] * H * .6; // светящаяся точка на конце
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(W - 5 * d, ly, 6 * d, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  heroOff += 1.8;
+  cancelAnimationFrame(heroRaf);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) heroRaf = requestAnimationFrame(heroFrame);
+}
+
+//демо-сигнал: P, Q, R, S, T из гауссиан
+function makeEcg(fs, sec, mode) {
+  const n = fs * sec, out = new Array(n).fill(0), g = (t, c, w, a) => a * Math.exp(-((t - c) ** 2) / (2 * w * w));
+  let k = 0, t0 = .4;
+  const jit = () => (Math.random() - .5);
+  const next = () => { k++;
+    if (mode === "tachy") return .5 + jit() * .03;
+    if (mode === "brady") return 1.35 + jit() * .05;
+    if (mode === "arr") return .45 + Math.random() * .8;
+    if (mode === "pvc") return (k % 5 === 0 ? .5 : k % 5 === 1 ? 1.2 : .85) + jit() * .03; // ранний удар и пауза после
+    return .85 + jit() * .04; };
+  while (t0 < sec) {
+    for (let i = Math.max(0, Math.floor((t0 - .5) * fs)); i < Math.min(n, Math.floor((t0 + .5) * fs)); i++) {
+      const t = i / fs;
+      out[i] += g(t, t0 - .18, .025, mode === "arr" ? 0 : .15) + g(t, t0 - .03, .01, -.12) + g(t, t0, .012, 1) + g(t, t0 + .03, .01, -.25) + g(t, t0 + .25, .045, .3);
+    }
+    t0 += next();
+  }
+  for (let i = 0; i < n; i++) out[i] += jit() * .04 + Math.sin(i / fs * .3) * .05;
+  return out;
+}
+setMode("norm"); heroFrame();
+</script>
+</body>
+</html>
